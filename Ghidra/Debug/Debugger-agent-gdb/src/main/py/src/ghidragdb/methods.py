@@ -417,6 +417,13 @@ def refresh_stack(node: Stack) -> None:
 @REGISTRY.method(action='refresh', display='Refresh Registers')
 def refresh_registers(node: RegisterValueContainer) -> None:
     """Refresh the register values for the frame."""
+    if not gdb.parameter('non-stop'):
+        selected = gdb.selected_thread()
+        if selected is not None and not selected.is_stopped():
+            return
+    thread = find_thread_by_pattern(REGS_PATTERN, node, "a RegisterValueContainer")
+    if not thread.is_stopped():
+        return
     f = find_frame_by_regs_obj(node)
     if f is None:
         return
