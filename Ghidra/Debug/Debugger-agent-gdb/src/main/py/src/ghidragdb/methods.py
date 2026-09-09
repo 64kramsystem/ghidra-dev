@@ -282,6 +282,13 @@ def switch_inferior(inferior: gdb.Inferior) -> None:
     gdb.execute(f'inferior {inferior.num}')
 
 
+def is_all_stop_running() -> bool:
+    if gdb.parameter('non-stop'):
+        return False
+    thread = gdb.selected_thread()
+    return thread is not None and not thread.is_stopped()
+
+
 class Attachable(TraceObject):
     pass
 
@@ -417,10 +424,8 @@ def refresh_stack(node: Stack) -> None:
 @REGISTRY.method(action='refresh', display='Refresh Registers')
 def refresh_registers(node: RegisterValueContainer) -> None:
     """Refresh the register values for the frame."""
-    if not gdb.parameter('non-stop'):
-        selected = gdb.selected_thread()
-        if selected is not None and not selected.is_stopped():
-            return
+    if is_all_stop_running():
+        return
     thread = find_thread_by_pattern(REGS_PATTERN, node, "a RegisterValueContainer")
     if not thread.is_stopped():
         return
@@ -911,6 +916,8 @@ def delete_breakpoint(breakpoint: BreakpointSpec) -> None:
 @REGISTRY.method()
 def read_mem(inferior: Inferior, range: AddressRange) -> None:
     """Read memory."""
+    if is_all_stop_running():
+        return
     inf = find_inf_by_obj(inferior)
     offset_start = inferior.trace.extra.require_mm().map_back(
         inf, Address(range.space, range.min))
